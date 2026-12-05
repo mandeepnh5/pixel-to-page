@@ -1,0 +1,6 @@
+# Small vision model for inference (InternVL3-1B, about 1 GB to download).
+# Create it with:  ollama create pixeltopage-small -f ollama/Modelfile
+FROM hf.co/ggml-org/InternVL3-1B-Instruct-GGUF:Q8_0
+
+# Room for the screenshots, the previous HTML and the new HTML.
+PARAMETER num_ctx 12288

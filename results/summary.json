@@ -1,0 +1,55 @@
+{
+  "task": "full",
+  "stages": {
+    "pip": {
+      "exit_code": 0,
+      "minutes": 0.2
+    },
+    "remove_torchao": {
+      "exit_code": 0,
+      "minutes": 0.0
+    },
+    "install": {
+      "exit_code": 0,
+      "minutes": 0.1
+    },
+    "chromium": {
+      "exit_code": 0,
+      "minutes": 0.5
+    },
+    "preflight": {
+      "exit_code": 0,
+      "minutes": 0.8
+    },
+    "eval_SmolVLM2-500M-Video-Instruct": {
+      "exit_code": 0,
+      "minutes": 18.7
+    },
+    "eval_LFM2.5-VL-1.6B": {
+      "exit_code": 0,
+      "minutes": 10.4
+    },
+    "ollama_install": {
+      "exit_code": 0,
+      "minutes": 1.6
+    },
+    "ollama_model": {
+      "exit_code": 0,
+      "minutes": 0.2
+    },
+    "benchmark": {
+      "exit_code": 0,
+      "minutes": 25.7
+    },
+    "train": {
+      "exit_code": 0,
+      "minutes": 306.3
+    },
+    "eval_base_vs_trained": {
+      "exit_code": 0,
+      "minutes": 40.3
+    }
+  },
+  "failed": [],
+  "finished": true
+}

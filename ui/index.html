@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixelToPage</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/favicon.svg" alt="" width="26" height="26">
+      <span>PixelToPage</span>
+    </div>
+    <nav class="views" aria-label="Views">
+      <button class="view-tab active" data-view="studio">Studio</button>
+      <button class="view-tab" data-view="explorer">Reward explorer</button>
+      <button class="view-tab" data-view="results">Results</button>
+    </nav>
+    <div class="topbar-right">
+      <div class="model-status" id="model-status" title="">
+        <span class="dot"></span><span id="model-status-text">Checking model…</span>
+      </div>
+      <a class="link" href="/docs" target="_blank" rel="noopener">API</a>
+    </div>
+  </header>
+
+  <div class="toast" id="toast" role="alert" hidden>
+    <span id="toast-text"></span>
+    <button class="icon-btn" id="toast-close" aria-label="Dismiss">✕</button>
+  </div>
+
+  <!-- ─────────────────────────── Studio ─────────────────────────── -->
+  <main class="view" id="view-studio">
+    <aside class="panel sidebar">
+      <section>
+        <h2><span class="num">1</span> Target</h2>
+        <div class="seg" id="source-seg" role="tablist">
+          <button class="active" data-source="sample">Sample page</button>
+          <button data-source="upload">Your screenshot</button>
+        </div>
+
+        <div id="sample-picker">
+          <div class="seg seg-small" id="difficulty-seg">
+            <button class="active" data-difficulty="easy">Easy</button>
+            <button data-difficulty="medium">Medium</button>
+            <button data-difficulty="hard">Hard</button>
+          </div>
+          <div class="page-thumbs" id="page-thumbs"></div>
+          <p class="hint">Pages 0 to 2 were used in training. Pages 3 and 4 were only used for testing.</p>
+        </div>
+
+        <div id="upload-picker" hidden>
+          <label class="dropzone" id="dropzone" tabindex="0">
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden>
+            <span class="dropzone-icon">⬆</span>
+            <span><strong>Drop a screenshot</strong>, click to choose one,<br>or paste with Ctrl+V</span>
+          </label>
+          <p class="hint">A screenshot has no source HTML, so it gets a visual score only: CLIP, color and SSIM.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="num">2</span> Generate</h2>
+        <div class="field">
+          <label for="steps">Steps</label>
+          <select id="steps">
+            <option value="1">1</option><option value="2">2</option>
+            <option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="max-tokens">Tokens per step</label>
+          <select id="max-tokens">
+            <option value="1024">1,024</option><option value="2048">2,048</option>
+            <option value="4096" selected>4,096</option>
+          </select>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="use-critic" checked>
+          <span>Critic feedback between steps</span>
+        </label>
+        <button class="btn btn-primary btn-block" id="generate-btn">Generate HTML</button>
+        <button class="btn btn-block" id="stop-btn" hidden>Stop after this step</button>
+        <p class="hint" id="generate-hint">Each step revises the best page so far. A step takes about 10 seconds with a GPU, and about a minute on the CPU only.</p>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="progress" id="progress" hidden aria-live="polite">
+        <span class="spinner"></span>
+        <span id="progress-text"></span>
+        <span class="progress-time" id="progress-time"></span>
+      </div>
+
+      <div class="attempts" id="attempts" hidden></div>
+
+      <div class="card compare-card">
+        <div class="card-head">
+          <h3 id="compare-title">Target</h3>
+          <div class="seg seg-small" id="compare-seg">
+            <button class="active" data-mode="side">Side by side</button>
+            <button data-mode="slider">Slider</button>
+          </div>
+        </div>
+        <div class="compare-side" id="compare-side">
+          <figure>
+            <figcaption>Target</figcaption>
+            <div class="frame" id="target-frame"><div class="placeholder">Choose a target page</div></div>
+          </figure>
+          <figure>
+            <figcaption id="render-caption">Render</figcaption>
+            <div class="frame" id="render-frame"><div class="placeholder">The rendered HTML appears here</div></div>
+          </figure>
+        </div>
+        <div class="compare-slider" id="compare-slider" hidden>
+          <div class="slider-stage" id="slider-stage"></div>
+          <input type="range" id="slider-range" min="0" max="100" value="50" aria-label="Compare target and render">
+          <div class="slider-legend"><span>◀ Target</span><span>Render ▶</span></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card" id="score-card">
+          <div class="card-head"><h3>Score</h3><span class="muted small" id="score-kind"></span></div>
+          <div id="score-body"><p class="empty">Generate HTML or score your own to see the reward.</p></div>
+        </div>
+        <div class="card" id="critic-card">
+          <div class="card-head"><h3>Critic feedback</h3><span class="muted small" id="critic-meta"></span></div>
+          <div class="feedback" id="feedback"><p class="empty">With Critic feedback on, the Critic compares each best render with the target and the next step uses its notes.</p></div>
+        </div>
+      </div>
+
+      <div class="card code-card">
+        <div class="card-head">
+          <h3>HTML</h3>
+          <div class="toolbar">
+            <button class="btn btn-small" id="load-original-btn" title="Load the target page's own HTML">Load original</button>
+            <button class="btn btn-small btn-accent" id="score-btn">Score this HTML</button>
+            <button class="btn btn-small" id="copy-btn">Copy</button>
+            <button class="btn btn-small" id="download-btn">Download</button>
+            <button class="btn btn-small" id="open-btn">Open in new tab</button>
+          </div>
+        </div>
+        <textarea id="code" spellcheck="false" placeholder="Generated HTML appears here. You can also paste or edit HTML and press “Score this HTML”."></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- ─────────────────────── Reward explorer ─────────────────────── -->
+  <main class="view view-wide" id="view-explorer" hidden>
+    <div class="intro">
+      <h1>Does the reward rank pages correctly?</h1>
+      <p>Each of the 15 pages has seven versions, from an exact copy to a blank page. A good reward gives them scores in that order. Pick a page to see every version and each of its eight scores.</p>
+    </div>
+    <div class="explorer-controls">
+      <div class="seg seg-small" id="explorer-filter">
+        <button class="active" data-filter="all">All</button>
+        <button data-filter="easy">Easy</button>
+        <button data-filter="medium">Medium</button>
+        <button data-filter="hard">Hard</button>
+      </div>
+      <span class="muted small" id="explorer-summary"></span>
+    </div>
+    <div class="case-grid" id="case-grid"></div>
+
+    <div class="case-detail" id="case-detail" hidden>
+      <button class="btn btn-small" id="case-back">← All pages</button>
+      <div class="case-head" id="case-head"></div>
+      <div class="case-body">
+        <div class="card">
+          <div class="card-head"><h3>Versions in the expected order</h3></div>
+          <div class="version-list" id="version-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 id="version-title"></h3><span class="muted small" id="version-total"></span></div>
+          <div class="compare-side compact">
+            <figure><figcaption>Target</figcaption><div class="frame" id="case-ref"></div></figure>
+            <figure><figcaption>This version</figcaption><div class="frame" id="case-version"></div></figure>
+          </div>
+          <div id="version-scores"></div>
+          <details class="source">
+            <summary>HTML of this version</summary>
+            <pre id="version-html"></pre>
+          </details>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─────────────────────────── Results ─────────────────────────── -->
+  <main class="view view-wide" id="view-results" hidden>
+    <div class="intro">
+      <h1>Results</h1>
+      <p>Measured in one Kaggle run on two T4 GPUs. Each held-out score is the mean of 4 attempts per difficulty (2 pages, 2 attempts each), so differences under about 0.05 are within noise.</p>
+    </div>
+    <div class="stat-row" id="stat-row"></div>
+    <div class="chart-grid" id="chart-grid"></div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
